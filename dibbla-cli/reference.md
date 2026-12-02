@@ -713,7 +713,9 @@ dibbla preview --json | jq '.active_services'
 | | `--require-login` — Require login: `true` or `false` |
 | | `--access-policy` — Access policy: `all_members`, `invite_only`, or `""` to clear |
 | | `--google-scopes` — Google OAuth scope URL (repeatable, use `""` to clear) |
-| **Rule** | At least one of: `--env`, `--env-file`, `--replicas`, `--cpu`, `--memory`, `--port`, `--favicon`, `--require-login`, `--access-policy`, `--google-scopes` required |
+| | `--name "<app name>"` / `--name ""` — app name (removes it with `""`); `--icon <file>` / `--remove-icon` — app icon |
+| | Sign-in appearance — how a login-protected app's sign-in page looks; each flag changes one field, `""` sets it back to the default: `--login-title` (≤ 80 chars), `--login-welcome` (≤ 200 chars), `--login-primary-color`, `--login-background-color`, `--login-text-color` (`"#RRGGBB"`, quoted), `--login-button-style` (`rounded`, `square`, `pill`), `--login-terms-url`, `--login-privacy-url` (`https://`). `--login-reset` sets every field back to the default except those `dibbla.yaml` sets. Text must reach 4.5:1 contrast against the background, so change `--login-background-color` and `--login-text-color` together; the main button's text turns black or white by itself. A refused value names the flag and why and changes nothing (exit 5); a field `dibbla.yaml` (`login:`) sets can only be changed there (exit 6). `dibbla apps get` shows it under `Sign-in:` |
+| **Rule** | At least one of: `--name`, `--icon`, `--remove-icon`, a `--login-*` flag, `--login-reset`, `--env`, `--env-file`, `--replicas`, `--cpu`, `--memory`, `--port`, `--favicon`, `--require-login`, `--access-policy`, `--google-scopes` required |
 
 ### apps delete
 
@@ -1425,6 +1427,7 @@ Precedence at deploy time (highest wins): per-service > deployment-wide > global
 | **The value** | Leave the argument out. At a terminal the CLI asks `Value for NAME (input hidden): paste it, then press Enter on an empty line:` and reads without echo, line by line up to the empty line — so a pasted multi-line key is read whole and nothing is left for the shell. Without a terminal it reads stdin to its end: a pipe, or a file — `dibbla secrets set TLS_KEY -d myapp < tls.key`. Surrounding whitespace is trimmed. A value given as the argument still works but prints a warning on stderr: it is in the shell history, and if an AI assistant ran the command, in its transcript. The value is never printed. |
 | **Who runs it** | The person, in their own terminal — or the console's Secrets page. An agent never supplies the value: it runs `secrets request` and hands the person the link. |
 | **Example** | `dibbla secrets set STRIPE_API_KEY -d myapp` · `dibbla secrets set NPM_TOKEN -d myapp -s web` |
+| **When it takes effect** | The running app gets the value on its next restart; the output ends with `Takes effect on restart: dibbla apps restart <alias>` (with `--service` for a service's secret). A global secret reaches each app on its next deploy: `Reaches each app on its next deploy.` The same goes for `secrets import`. |
 | **Notes** | Per-service secrets stack on top of deployment-wide and global; the higher-precedence value wins inside the service container. |
 
 ### secrets request
