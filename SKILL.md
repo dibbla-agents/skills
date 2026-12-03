@@ -24,16 +24,23 @@ in by another door. Every example below follows them.
 - **Never type a secret's value into a command:** not `dibbla secrets set NAME value`,
   not a secret in `-e` / `--env-file` / `dibbla.yaml` `environment:`, not
   `echo "…" | dibbla secrets set NAME`.
-- **When a task needs a secret, ask for it with a link.** Run
-  `dibbla secrets request NAME -d <alias> --title "…" --why "…"` (it works before
-  the app's first deploy), give the person the link it prints, and wait with
-  `dibbla secrets request --status <id> --wait` — it exits 0 once the value is
-  entered. The person types the value on a signed-in Dibbla page; it never
-  passes through you, and the command never sees it. `--title` and `--why` are
-  what the person reads there: what the secret is, why the app needs it, where
-  to find it. `dibbla secrets set NAME -d <alias>` is the person's own command,
-  value pasted at its hidden prompt; a file of secrets they wrote goes in with
-  `dibbla secrets import <file> -d <alias>`, which never prints a value.
+- **When a task needs a secret, the person chooses how to enter it.** Say
+  first that you do not handle the value — it goes from them straight to
+  Dibbla, never through you. Then offer two ways, the terminal first:
+  1. they run `dibbla secrets set NAME -d <alias>` in their own terminal, paste
+     the value and press Enter (a value on several lines: add `--multiline`, or
+     read it from a file with `< key.pem`). The prompt counts the characters it
+     receives and shows none of them; it answers `Saved NAME (N characters)`.
+  2. a one-time link where they enter the value in Dibbla Console. Only once
+     they choose it, run `dibbla secrets request NAME -d <alias> --title "…" --why "…"`
+     (it works before the app's first deploy), give them the link it prints,
+     and wait with `dibbla secrets request --status <id> --wait` — it exits 0
+     once the value is entered. `--title` and `--why` are what the person reads
+     there: what the secret is, why the app needs it, where to find it.
+
+  Do not create a link the person has not asked for. A file of secrets they
+  wrote goes in with `dibbla secrets import <file> -d <alias>`, which never
+  prints a value.
 - **A plain env var that should be a secret is promoted, not copied.**
   `dibbla env pull` names the variables that look like secrets; for each, run
   `dibbla env promote NAME -d <alias> --title "…" --why "…"` and hand over the
@@ -42,7 +49,8 @@ in by another door. Every example below follows them.
   restarted.
 - **Never pass `--allow-secret-env`.** When the platform says an env var looks
   like a secret (`ENV_LOOKS_LIKE_SECRET`), it goes in as a secret the person
-  enters — `dibbla secrets request`. `ENV_SHADOWS_SECRET` means the name already
+  enters — `dibbla secrets set` in their terminal, or a `dibbla secrets request`
+  link they chose. `ENV_SHADOWS_SECRET` means the name already
   is one of the app's secrets: drop the env var — the app already gets the
   secret.
 - **`dibbla db connect` prints the person's own Dibbla API token** as the URL's
@@ -587,6 +595,17 @@ Fetches the hostname's live status from the edge and explains it.
 -   **Usage:** `dibbla domains remove <alias> <hostname> [--yes | -y]`
 -   **Behaviour:** Disconnects the hostname from the app; the user's DNS record is untouched. The hostname is **parked**, not deleted: while the CNAME still points at the platform, visitors see Dibbla's "This site isn't connected" page instead of an edge error, and the hostname stays reserved for the organization. `dibbla domains add` of the same hostname (this or another of the organization's apps) connects it again at once, without a new certificate. The platform releases a parked hostname when the CNAME no longer points at it, or 30 days after disconnecting, whichever comes first — tell the user to remove the CNAME at the registrar when they are done with the domain. Pass `--yes` when running as an agent.
 
+### `customer-users`
+
+Your organization's customer users: people you let into your apps without making them members (no seat, no organization of their own, only the apps you give them). Business and Enterprise; owners and admins manage them. On Hobby the commands say so and point at `dibbla upgrade`.
+
+-   **`list [--app <alias>] [--json]`** — each customer user with their apps, how they came (invited, signed up, or already had access: on an app's list before customer users existed) and last sign-in, then invitations not yet used.
+-   **`invite <email> --app <alias> [--app …] [--role user|admin] [--json]`** — access at once for an existing account, otherwise on first sign-in.
+-   **`grant <email> --app <alias> [--role user|admin]`** — one more app. **`revoke <email> --app <alias>`** — one app less (or withdraw that invitation).
+-   **`remove <email> [--yes]`** — every app and invitation in the organization goes; the account is kept.
+-   **`dibbla apps sign-up <alias> [on|off]`** — Let people sign up: anyone who signs in on the app's sign-in page gets the app and becomes a customer user. Needs the app set to invited people and teams only.
+-   **Exit codes:** 3 plan or role, 4 not found, 5 invalid request, 6 conflict.
+
 ### `notifications`
 
 The `notifications` command shows, sets up and tests where Dibbla's alerts go (failing checks, maintenance findings and proposals, security findings, failed deploys, pipelines that stopped) and whether they arrived. Owners and admins already get the organization's app alerts by email. Aliases: `notification`, `notify`.
@@ -671,6 +690,8 @@ services:
       require_login: { dev: false, prod: true }
       access_policy: { prod: invite_only }
 ```
+
+**Who may change it.** On an app that already exists, a deploy that would change who can open it (`require_login`, `access_policy`, scopes or email domains, by flag or in `dibbla.yaml`) needs an organization owner or admin, or the app's owner. Anyone else's deploy is refused with `FORBIDDEN` and the app is left as it was. A deploy that repeats the app's current settings goes through for anyone who may deploy, and so does setting them on a new app.
 
 **Shell variable substitution.** `${VAR}` and `${VAR:-default}` in `dibbla.yaml` are resolved from your shell env at `dibbla deploy` time (compose-style). `DIBBLA_*` is reserved for the server's discovery contract — those pass through to the server unchanged regardless of your shell.
 

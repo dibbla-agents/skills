@@ -260,7 +260,7 @@ FEATURE_FLAG_X=true          (prod overrides default)
 API_BASE_URL=https://api.example.com   (prod-only)
 ```
 
-`environment:` is for values that are not secret. A name that is one of the app's secrets is refused (`ENV_SHADOWS_SECRET`), and a name or value that looks like a secret is a deploy warning for a person and a refusal for an agent (`ENV_LOOKS_LIKE_SECRET`). A secret is entered by the person — `dibbla secrets request NAME -d <alias>` gives them the link — and reaches the container without a line here. A secret-looking line already in `environment:` stays a plain env var until it is removed and its value (a new one: the old was readable) entered the same way; `dibbla env promote` refuses it with `ENV_FROM_MANIFEST` because the next deploy would put it back.
+`environment:` is for values that are not secret. A name that is one of the app's secrets is refused (`ENV_SHADOWS_SECRET`), and a name or value that looks like a secret is a deploy warning for a person and a refusal for an agent (`ENV_LOOKS_LIKE_SECRET`). A secret is entered by the person — their own `dibbla secrets set NAME -d <alias>`, or a `dibbla secrets request` link they chose — and reaches the container without a line here. A secret-looking line already in `environment:` stays a plain env var until it is removed and its value (a new one: the old was readable) entered the same way; `dibbla env promote` refuses it with `ENV_FROM_MANIFEST` because the next deploy would put it back.
 
 You can mix flat and per-env forms across fields, but **not within one field**. The validator rejects `environment:` with mixed scalar and mapping values to keep resolution unambiguous.
 
@@ -303,9 +303,9 @@ services:
     environment:
       default:
         # Outside dev, MONGO_URL is a secret on the app — a managed database's
-        # URL carries its password. The person enters it once, on the page
-        #   dibbla secrets request MONGO_URL -d <alias> links to,
-        # and it reaches the container without a line here. Naming it here
+        # URL carries its password. The person enters it once, in their own
+        # terminal (dibbla secrets set MONGO_URL -d <alias>) or on a link they
+        # chose (dibbla secrets request MONGO_URL -d <alias>), and it reaches the container without a line here. Naming it here
         # would be refused (ENV_SHADOWS_SECRET).
         LOG_LEVEL: info
       dev:
@@ -328,7 +328,7 @@ Deploy commands:
 dibbla deploy --alias myapp-dev --target-env dev --profile dev -m "feat: ..."
 
 # Prod — mongo service is filtered out, web reads MONGO_URL from the app's secret,
-# which the person entered beforehand: dibbla secrets request MONGO_URL -d myapp
+# which the person entered beforehand: dibbla secrets set MONGO_URL -d myapp
 dibbla deploy --alias myapp --target-env prod -m "feat: ..."
 ```
 
@@ -792,6 +792,8 @@ In dev, env-aware resolution yields `require_login=false` AND `access_policy=inv
 
 **Validation.** Unknown `access_policy` values are rejected at parse time (`MANIFEST_INVALID`). Use `dibbla manifest validate` to catch typos in CI.
 
+**Who may change it.** On an app that already exists, a deploy that would change who can open it (`require_login`, `access_policy`, scopes or email domains, by flag or in `dibbla.yaml`) needs an organization owner or admin, or the app's owner. Anyone else's deploy is refused with `FORBIDDEN` and the app is left as it was. A deploy that repeats the app's current settings goes through for anyone who may deploy, and so does setting them on a new app.
+
 ---
 
 ## 13.5. Publishing a tool server as an MCP (`mcp:`)
@@ -962,7 +964,7 @@ services:
       LOG_LEVEL:   info
 ```
 
-**Never substitute a secret.** The value is written into the `dibbla.yaml` that is uploaded, as an env var: a name or value that looks like a secret is refused from an agent (`ENV_LOOKS_LIKE_SECRET`), and a name that is one of the app's secrets is refused from anyone (`ENV_SHADOWS_SECRET`). A secret is entered by the person — `dibbla secrets request NAME -d <alias>` gives them the link — and reaches the container without a line in `environment:`.
+**Never substitute a secret.** The value is written into the `dibbla.yaml` that is uploaded, as an env var: a name or value that looks like a secret is refused from an agent (`ENV_LOOKS_LIKE_SECRET`), and a name that is one of the app's secrets is refused from anyone (`ENV_SHADOWS_SECRET`). A secret is entered by the person — their own `dibbla secrets set NAME -d <alias>`, or a `dibbla secrets request` link they chose — and reaches the container without a line in `environment:`.
 
 **Difference from server-side `${DIBBLA_*}`:** two non-overlapping substitution layers. The CLI handles user shell vars (anything NOT starting with `DIBBLA_`); the server handles platform discovery vars (`DIBBLA_*`) at render time. Both pass through unchanged on the other side.
 
@@ -1158,7 +1160,8 @@ Operate per-service afterwards:
 ```bash
 dibbla logs myapp --service worker -f
 dibbla apps restart myapp --service worker
-# Each prints a link; the person enters the value there — an agent never supplies it:
+# The person enters each value — their own `dibbla secrets set NAME -d myapp [--service web]`,
+# or, if they choose a link, these print one; an agent never supplies the value:
 dibbla secrets request NPM_TOKEN_SECRET -d myapp --title "npm token"            # build-time secret
 dibbla secrets request SENTRY_DSN -d myapp --service web --title "Sentry DSN"   # only web sees it
 ```
